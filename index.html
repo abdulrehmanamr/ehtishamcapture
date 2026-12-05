@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ehtisham Arshad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f4f1ec;--fg:#1c1b19;--mute:#6f6a62}
+@media (prefers-color-scheme:dark){:root{--bg:#121110;--fg:#f2eee7;--mute:#9a948a}}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif;overflow:hidden}
+#stage{background-color:var(--bg);background-size:cover;background-position:center;position:relative;height:100%;touch-action:none;overflow:hidden;cursor:none}
+@media (pointer:coarse){#stage{cursor:default}}
+#hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:24px;transition:transform .25s ease-out}
+h1{font-size:clamp(2.2rem,8vw,6rem);font-weight:400;letter-spacing:-.035em;margin:0;line-height:.95}
+#sub{margin-top:16px;font-style:italic;font-size:clamp(1rem,2.6vw,1.5rem);color:var(--mute)}
+#ig{pointer-events:auto;margin-top:22px;font:600 14px system-ui,sans-serif;color:var(--fg);text-decoration:none;border:1px solid var(--fg);border-radius:99px;padding:9px 18px;transition:background .2s,color .2s;cursor:pointer}
+#ig:hover{background:var(--fg);color:var(--bg)}
+#hint{position:absolute;left:0;right:0;bottom:26px;text-align:center;font:12px/1.4 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);pointer-events:none}
+#trail{position:absolute;inset:0;pointer-events:none}
+.tr{position:absolute;width:clamp(120px,18vw,220px);aspect-ratio:4/5;object-fit:cover;border-radius:10px;transform:translate(-50%,-50%) scale(.6) rotate(var(--r));opacity:0;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s;box-shadow:0 14px 40px rgba(0,0,0,.28)}
+.tr.in{opacity:1;transform:translate(-50%,-50%) scale(var(--s,1)) rotate(var(--r))}
+.tr.out{opacity:0;transform:translate(-50%,-50%) scale(.85) rotate(var(--r));transition-duration:.7s}
+#ring{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid #fff;border-radius:50%;pointer-events:none;opacity:0;z-index:99998;transition:opacity .25s,width .2s,height .2s,margin .2s,background .2s;mix-blend-mode:difference}
+#ring.down{width:60px;height:60px;margin:-30px 0 0 -30px;background:rgba(255,255,255,.25)}
+#galbtn{position:fixed;left:16px;bottom:16px;z-index:100000;font:600 13px system-ui,sans-serif;background:var(--fg);color:var(--bg);border:0;border-radius:99px;padding:10px 18px;cursor:pointer}
+#gal,#lb{position:fixed;inset:0;display:none;z-index:100002;background:var(--bg);color:var(--fg)}
+#gal.open{display:block;overflow-y:auto;padding:70px 16px 40px}
+#gal h2{position:fixed;top:18px;left:20px;margin:0;font:400 22px Georgia,serif}
+#glist{columns:3 180px;column-gap:12px;max-width:1200px;margin:0 auto}
+#glist img{width:100%;display:block;margin-bottom:12px;border-radius:8px;cursor:zoom-in;transition:transform .25s,opacity .25s}
+#glist img:hover{transform:scale(1.02);opacity:.9}
+#lb.open{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.94)}
+#lbimg{max-width:92vw;max-height:86vh;border-radius:8px;object-fit:contain}
+.nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.14);color:#fff;border:0;width:46px;height:46px;border-radius:50%;font-size:22px;cursor:pointer}
+#prev{left:14px}#next{right:14px}
+.x{position:fixed;top:14px;right:16px;z-index:100004;font:600 13px system-ui,sans-serif;background:var(--fg);color:var(--bg);border:0;border-radius:99px;padding:8px 14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hero"><h1 id="title">Ehtisham Arshad</h1><div id="sub">Captures by Ehtisham</div><a id="ig" target="_blank" rel="noopener"></a></div>
+  <div id="trail"></div><div id="hint"></div>
+</div>
+<div id="ring"></div>
+<button id="galbtn" hidden>Gallery</button>
+<section id="gal"><h2 id="galtitle"></h2><button class="x" id="galx">Close</button><div id="glist"></div></section>
+<div id="lb"><button class="x" id="lbx">Close</button><button class="nav" id="prev">‹</button><img id="lbimg" alt=""><button class="nav" id="next">›</button></div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var cfg={title:'Ehtisham Arshad',sub:'Captures by Ehtisham',ig:'ehtishamcatures',bg:{},photos:[]};
+var trail=$('#trail'),stage=$('#stage'),ring=$('#ring'),hero=$('#hero'),last={x:-999,y:-999},lastT=0,idx=0,z=1,rx=0,ry=0,mx=0,my=0,li=0;
+function lum(h){var n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255}
+function setup(){
+  var st=stage.style,bg=cfg.bg||{},dark=null,h=(cfg.ig||'').replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');
+  $('#title').textContent=cfg.title;document.title=cfg.title;$('#sub').textContent=cfg.sub;$('#galtitle').textContent=cfg.title;
+  var a=$('#ig');a.hidden=!h;a.textContent='@'+h;a.href='https://instagram.com/'+h;
+  if(/^#[0-9a-f]{6}$/i.test(bg.color||'')){st.setProperty('--bg',bg.color);dark=lum(bg.color)<.5}
+  if(bg.image){st.backgroundImage='linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url("'+encodeURI(bg.image)+'")';dark=true}
+  if(dark!==null){st.setProperty('--fg',dark?'#f2eee7':'#1c1b19');st.setProperty('--mute',dark?'#c9c3b8':'#6f6a62')}
+  var n=cfg.photos.length;$('#galbtn').hidden=!n;
+  $('#hint').textContent=n?(matchMedia('(pointer:coarse)').matches?'Drag your finger · tap for a burst':'Move your mouse · click for a burst'):'';
+}
+function spawn(x,y,s){
+  if(!cfg.photos.length)return;
+  var img=new Image();img.src=encodeURI(cfg.photos[idx++%cfg.photos.length]);img.className='tr';img.alt='';
+  img.style.left=x+'px';img.style.top=y+'px';img.style.zIndex=z++;
+  img.style.setProperty('--r',((Math.random()-.5)*16)+'deg');img.style.setProperty('--s',s||1);
+  trail.appendChild(img);
+  requestAnimationFrame(function(){requestAnimationFrame(function(){img.classList.add('in')})});
+  setTimeout(function(){img.classList.add('out')},1100);setTimeout(function(){img.remove()},1900);
+}
+function burst(x,y){
+  var n=Math.min(8,Math.max(cfg.photos.length*2,6));
+  for(var i=0;i<n;i++)(function(i){setTimeout(function(){var a=i/n*Math.PI*2;spawn(x+Math.cos(a)*130,y+Math.sin(a)*130,1.05)},i*45)})(i);
+}
+stage.addEventListener('pointermove',function(e){
+  mx=e.clientX;my=e.clientY;
+  if(e.pointerType==='mouse'){ring.style.opacity=1;hero.style.transform='translate('+((.5-mx/innerWidth)*24)+'px,'+((.5-my/innerHeight)*24)+'px)'}
+  var dx=mx-last.x,dy=my-last.y,d2=dx*dx+dy*dy;
+  if(d2>8000){var now=performance.now(),v=Math.sqrt(d2)/Math.max(16,now-lastT);lastT=now;last={x:mx,y:my};spawn(mx,my,Math.min(1.35,.85+v*.25))}
+});
+stage.addEventListener('pointerleave',function(){ring.style.opacity=0;hero.style.transform=''});
+stage.addEventListener('pointerdown',function(e){if(e.target.closest('a'))return;ring.classList.add('down');last={x:e.clientX,y:e.clientY};burst(e.clientX,e.clientY)});
+addEventListener('pointerup',function(){ring.classList.remove('down')});
+(function loop(){rx+=(mx-rx)*.22;ry+=(my-ry)*.22;ring.style.transform='translate('+rx+'px,'+ry+'px)';requestAnimationFrame(loop)})();
+function showLb(i){var n=cfg.photos.length;li=(i+n)%n;$('#lbimg').src=encodeURI(cfg.photos[li]);$('#lb').classList.add('open')}
+$('#galbtn').onclick=function(){var g=$('#glist');g.innerHTML='';cfg.photos.forEach(function(p,i){var im=new Image();im.src=encodeURI(p);im.alt='';im.onclick=function(){showLb(i)};g.appendChild(im)});$('#gal').classList.add('open')};
+$('#galx').onclick=function(){$('#gal').classList.remove('open')};
+$('#lbx').onclick=function(){$('#lb').classList.remove('open')};
+$('#prev').onclick=function(){showLb(li-1)};$('#next').onclick=function(){showLb(li+1)};
+$('#lb').onclick=function(e){if(e.target===this)this.classList.remove('open')};
+addEventListener('keydown',function(e){
+  var o=$('#lb').classList.contains('open');
+  if(e.key==='Escape'){o?$('#lb').classList.remove('open'):$('#gal').classList.remove('open')}
+  else if(o&&e.key==='ArrowLeft')showLb(li-1);else if(o&&e.key==='ArrowRight')showLb(li+1);
+});
+fetch('photos.json?t='+Date.now()).then(function(r){return r.json()}).then(function(j){cfg=Object.assign(cfg,j);setup()}).catch(function(){setup()});
+})();
+</script>
+</body>
+</html>
