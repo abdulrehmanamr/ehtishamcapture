@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f1ec;--fg:#1c1b19;--card:#fff;--line:#ddd7cc;--mute:#6f6a62;--acc:#d9482b}
+@media (prefers-color-scheme:dark){:root{--bg:#121110;--fg:#f2eee7;--card:#1d1b19;--line:#33302b;--mute:#9a948a;--acc:#ff6a4a}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:12px}
+h1{font:400 28px Georgia,serif;margin:0}h2{font:600 13px system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:14px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=password]{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:9px 13px;font:inherit;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}button:disabled{opacity:.5}
+.it{display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--line);border-radius:8px}
+.it img{width:52px;height:52px;object-fit:cover;border-radius:6px}.it span{flex:1;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{min-height:20px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Photo Trail Admin</h1>
+<div class="card" id="login">
+  <h2 style="margin:0">GitHub connection</h2>
+  <input type="text" id="repo" placeholder="username/repository">
+  <input type="text" id="br" placeholder="branch (main)" value="main">
+  <input type="password" id="tok" placeholder="GitHub token (stays only in this browser)">
+  <button class="p" id="connect">Connect</button>
+</div>
+<div id="editor" hidden style="display:none;flex-direction:column;gap:12px">
+  <h2>Details</h2>
+  <div class="card">
+    <input type="text" id="ttl" placeholder="Name"><input type="text" id="subi" placeholder="Tagline"><input type="text" id="igi" placeholder="Instagram handle (no @)">
+    <div class="row"><label style="flex:1">Background colour</label><input type="color" id="bgc" value="#f4f1ec"><button id="bgreset">Reset</button></div>
+    <div class="row"><input type="file" id="bgfile" accept="image/*" hidden><button id="bgimg">Background image</button><button id="bgrm">Remove</button><span id="bgname" style="font-size:12px;color:var(--mute)"></span></div>
+  </div>
+  <h2>Photos <span id="count"></span></h2>
+  <div class="card"><input type="file" id="file" accept="image/*" multiple hidden><button id="add">+ Add photos</button><div id="list" style="display:flex;flex-direction:column;gap:8px"></div></div>
+  <div id="status"></div>
+  <button class="p" id="save">Save &amp; publish</button>
+</div>
+</main>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var repo,br,tok,sha=null,cfg={title:'Ehtisham Arshad',sub:'Captures by Ehtisham',ig:'ehtishamcatures',bg:{color:'',image:''},photos:[]},list=[];
+var m=location.hostname.match(/^([^.]+)\.github\.io$/);
+if(m)$('#repo').value=m[1]+'/'+(location.pathname.split('/')[1]&&location.pathname.split('/')[1]!=='admin.html'?location.pathname.split('/')[1]:m[1]+'.github.io');
+['repo','br','tok'].forEach(function(k){var v=localStorage.getItem('pt_'+k);if(v)$('#'+k).value=v});
+function status(t){$('#status').textContent=t}
+async function api(path,method,body){
+  var u='https://api.github.com/repos/'+repo+'/contents/'+path+(method?'':'?ref='+br+'&t='+Date.now());
+  var r=await fetch(u,{method:method||'GET',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+  var j=await r.json().catch(function(){return{}});
+  if(!r.ok){var e=new Error(r.status+' '+(j.message||''));e.status=r.status;throw e}
+  return j;
+}
+function b64text(s){return btoa(unescape(encodeURIComponent(s)))}
+function blobB64(b){return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(f.result.split(',')[1])};f.onerror=rej;f.readAsDataURL(b)})}
+function shrink(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var s=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej(new Error('encode'))},'image/jpeg',.85)};im.onerror=function(){rej(new Error('Cannot read '+file.name))};im.src=u})}
+async function upload(file,name){
+  var b=await shrink(file),path='photos/'+name+'.jpg';
+  await api(path,'PUT',{message:'Add '+path,content:await blobB64(b),branch:br});
+  return{path:path,prev:URL.createObjectURL(b)};
+}
+function render(){
+  var l=$('#list');l.innerHTML='';$('#count').textContent='('+list.length+')';
+  list.forEach(function(p,i){
+    var d=document.createElement('div');d.className='it';
+    var im=new Image();im.src=p.prev||p.path;d.appendChild(im);
+    var s=document.createElement('span');s.textContent=p.path;d.appendChild(s);
+    [['↑',-1],['↓',1],['✕',0]].forEach(function(a){var b=document.createElement('button');b.textContent=a[0];b.onclick=function(){
+      if(!a[1])list.splice(i,1);else{var j=i+a[1];if(j<0||j>=list.length)return;var t=list[i];list[i]=list[j];list[j]=t}render();status('Unsaved changes')};d.appendChild(b)});
+    l.appendChild(d);
+  });
+  $('#bgname').textContent=cfg.bg.image||'';
+}
+$('#connect').onclick=async function(){
+  repo=$('#repo').value.trim();br=$('#br').value.trim()||'main';tok=$('#tok').value.trim();
+  if(!repo||!tok){alert('Enter repository and token');return}
+  try{
+    try{var j=await api('photos.json');sha=j.sha;cfg=Object.assign(cfg,JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,''))))))}
+    catch(e){if(e.status!==404)throw e}
+    cfg.bg=cfg.bg||{color:'',image:''};
+    ['repo','br','tok'].forEach(function(k){localStorage.setItem('pt_'+k,$('#'+k).value.trim())});
+    list=cfg.photos.map(function(p){return{path:p}});
+    $('#ttl').value=cfg.title;$('#subi').value=cfg.sub;$('#igi').value=cfg.ig;if(/^#[0-9a-f]{6}$/i.test(cfg.bg.color||''))$('#bgc').value=cfg.bg.color;
+    $('#login').style.display='none';$('#editor').style.display='flex';$('#editor').hidden=false;render();status('Connected.');
+  }catch(e){alert('Could not connect: '+e.message+'\nCheck the repo name, branch and token permissions (Contents: Read and write).')}
+};
+$('#add').onclick=function(){$('#file').click()};
+$('#file').onchange=async function(e){
+  var fs=Array.from(e.target.files);e.target.value='';
+  for(var i=0;i<fs.length;i++){
+    status('Uploading '+(i+1)+' of '+fs.length+'…');
+    try{list.push(await upload(fs[i],'p'+Date.now()+'-'+i));render()}catch(err){status('Upload failed: '+err.message);return}
+  }
+  status('Uploaded. Press Save & publish.');
+};
+$('#bgimg').onclick=function(){$('#bgfile').click()};
+$('#bgfile').onchange=async function(e){var f=e.target.files[0];e.target.value='';if(!f)return;status('Uploading background…');try{cfg.bg.image=(await upload(f,'bg'+Date.now())).path;render();status('Background uploaded. Press Save & publish.')}catch(err){status('Upload failed: '+err.message)}};
+$('#bgrm').onclick=function(){cfg.bg.image='';render();status('Unsaved changes')};
+$('#bgreset').onclick=function(){cfg.bg.color='';status('Colour reset. Press Save & publish.')};
+$('#bgc').oninput=function(e){cfg.bg.color=e.target.value;status('Unsaved changes')};
+$('#save').onclick=async function(){
+  var b=$('#save');b.disabled=true;status('Publishing…');
+  cfg.title=$('#ttl').value||'Ehtisham Arshad';cfg.sub=$('#subi').value;cfg.ig=$('#igi').value.replace(/^@/,'');cfg.photos=list.map(function(p){return p.path});
+  try{
+    var body={message:'Update site',content:b64text(JSON.stringify(cfg,null,2)),branch:br};if(sha)body.sha=sha;
+    var r=await api('photos.json','PUT',body);sha=r.content.sha;
+    status('Saved. The live site updates in about a minute.');
+  }catch(err){status('Could not save: '+err.message)}
+  b.disabled=false;
+};
+})();
+</script>
+</body>
+</html>
